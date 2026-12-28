@@ -1,11 +1,12 @@
-"""Download public internship listings and print the newest open roles."""
+"""Find open internships that match my interests and print the newest ones"""
 
 import json
+import re
 import sys
 import urllib.request
 from datetime import datetime
 
-# Community-maintained list of tech internships, published as a JSON file.
+# SimplifyJobs keeps this list on GitHub
 LISTINGS_URL = (
     "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships"
     "/dev/.github/scripts/listings.json"
@@ -13,23 +14,36 @@ LISTINGS_URL = (
 TIMEOUT_SECONDS = 60
 ROLES_TO_SHOW = 10
 
+# a job title only needs one of these to match
+TITLE_KEYWORDS = [
+    "software",
+    "developer",
+    "ai",
+    "artificial intelligence",
+    "ml",
+    "machine learning",
+]
+
 
 def fetch_listings(url: str) -> list[dict]:
-    """Download every listing, including ones that have closed."""
+    """Grab the full list, closed roles included"""
     with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:
         return json.load(response)
 
 
 def newest_open_roles(listings: list[dict]) -> list[dict]:
-    """Return only the roles still accepting applications, newest first."""
-    # Closed roles stay in the data as inactive, and hidden ones are not meant to be shown.
+    """Drop closed and hidden roles, then put the newest first"""
     open_roles = [job for job in listings if job["active"] and job["is_visible"]]
     return sorted(open_roles, key=lambda job: job["date_posted"], reverse=True)
 
 
+def matches_keywords(title: str) -> bool:
+    # \b is a word boundary, without it "ai" also matches stuff like "training" and "brain"
+    return any(re.search(rf"\b{keyword}\b", title, re.IGNORECASE) for keyword in TITLE_KEYWORDS)
+
+
 def format_role(job: dict) -> str:
-    """Describe a role on one line: date posted, company, title and locations."""
-    # Dates are stored as Unix timestamps (seconds since 1970).
+    # date_posted is a Unix timestamp
     posted = datetime.fromtimestamp(job["date_posted"]).strftime("%Y-%m-%d")
     locations = ", ".join(job["locations"])
     return f"{posted} | {job['company_name']} | {job['title']} | {locations}"
@@ -38,12 +52,14 @@ def format_role(job: dict) -> str:
 def main() -> None:
     try:
         listings = fetch_listings(LISTINGS_URL)
-    except OSError as error:  # Covers HTTP errors, timeouts and being offline.
+    except OSError as error:  # HTTP errors and timeouts both count as OSErrors
         sys.exit(f"Could not download listings, please try again: {error}")
 
-    roles = newest_open_roles(listings)
-    print(f"{len(roles)} open roles. Newest {ROLES_TO_SHOW}:\n")
-    for job in roles[:ROLES_TO_SHOW]:
+    open_roles = newest_open_roles(listings)
+    matches = [job for job in open_roles if matches_keywords(job["title"])]
+
+    print(f"{len(matches)} of {len(open_roles)} open roles match. Newest {ROLES_TO_SHOW}:\n")
+    for job in matches[:ROLES_TO_SHOW]:
         print(format_role(job))
 
 
