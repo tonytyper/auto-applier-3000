@@ -42,13 +42,27 @@ All the code is in [main.py](main.py):
 
 ## Roadmap
 
+**Find the right roles**
+
 - [x] Download open internship listings
 - [x] Filter by job title
 - [x] Filter by term
 - [ ] Filter by degree
 - [ ] Rank Las Vegas, UNLV and remote roles first
-- [ ] Track what I've applied to
-- [ ] Help fill in applications
+- [ ] Save roles and their status in a local database
+
+**Add AI**
+
+- [ ] Compare each job description to my resume and explain the match
+- [ ] Measure the AI's picks against roles I rated myself
+- [ ] Draft answers to written questions using only facts from my resume
+
+**Apply with me in control**
+
+- [ ] Local dashboard to approve, edit or skip each role
+- [ ] Fill in Greenhouse applications
+- [ ] Submit the ones I approved, and stop to ask me about anything it isn't sure of
+- [ ] Track replies and show which kinds of roles respond
 
 ## Data source
 
