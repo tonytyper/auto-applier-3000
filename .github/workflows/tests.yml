@@ -1,0 +1,22 @@
+# runs the tests on GitHub so a broken change gets caught before it's merged
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# the tests only need to read the code
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # every run starts on an empty machine, so it needs the code and Python first
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m unittest
