@@ -24,6 +24,12 @@ Example output, shortened:
 2026-12-26 | ACS Technologies | Software Engineer Intern | Florence, SC, South Carolina, Greenville, SC
 ```
 
+Run the tests with:
+
+```bash
+python -m unittest
+```
+
 ## How it works
 
 All the code is in [main.py](main.py):
