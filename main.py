@@ -24,6 +24,9 @@ TITLE_KEYWORDS = [
     "machine learning",
 ]
 
+# has to be written the same way the listings write it
+TERM = "Summer 2027"
+
 
 def fetch_listings(url: str) -> list[dict]:
     """Grab the full list, closed roles included"""
@@ -42,6 +45,11 @@ def matches_keywords(title: str) -> bool:
     return any(re.search(rf"\b{keyword}\b", title, re.IGNORECASE) for keyword in TITLE_KEYWORDS)
 
 
+def matches_term(terms: list[str]) -> bool:
+    # some roles list a few terms, so mine only has to be one of them
+    return TERM in terms
+
+
 def format_role(job: dict) -> str:
     # date_posted is a Unix timestamp
     posted = datetime.fromtimestamp(job["date_posted"]).strftime("%Y-%m-%d")
@@ -56,7 +64,10 @@ def main() -> None:
         sys.exit(f"Could not download listings, please try again: {error}")
 
     open_roles = newest_open_roles(listings)
-    matches = [job for job in open_roles if matches_keywords(job["title"])]
+    matches = [
+        job for job in open_roles
+        if matches_keywords(job["title"]) and matches_term(job["terms"])
+    ]
 
     print(f"{len(matches)} of {len(open_roles)} open roles match. Newest {ROLES_TO_SHOW}:\n")
     for job in matches[:ROLES_TO_SHOW]:

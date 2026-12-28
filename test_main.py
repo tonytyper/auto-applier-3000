@@ -1,8 +1,8 @@
-"""Tests for the job title filter in main.py, run them with python -m unittest"""
+"""Tests for the title and term filters in main.py, run them with python -m unittest"""
 
 import unittest
 
-from main import matches_keywords
+from main import matches_keywords, matches_term
 
 
 # unittest runs every method here that starts with test_
@@ -24,6 +24,19 @@ class MatchesKeywordsTest(unittest.TestCase):
     def test_keyword_inside_another_word(self):
         self.assertFalse(matches_keywords("Training Intern"))
         self.assertFalse(matches_keywords("Brain Health Intern"))
+
+
+class MatchesTermTest(unittest.TestCase):
+    def test_one_of_several_terms(self):
+        self.assertTrue(matches_term(["Summer 2027", "Fall 2027"]))
+
+    # right season but the wrong year
+    def test_different_year(self):
+        self.assertFalse(matches_term(["Summer 2026"]))
+
+    # the listings use "N/A" when a company doesn't say which term it is
+    def test_unknown_term(self):
+        self.assertFalse(matches_term(["N/A"]))
 
 
 if __name__ == "__main__":
