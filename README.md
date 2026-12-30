@@ -2,7 +2,7 @@
 
 A Python tool that finds software, AI and machine learning internships that fit me, so I can spend my time on good applications instead of searching.
 
-I'm a computer science student at UNLV, and I'm building this in small steps. Right now it downloads a public list of internships and shows the newest open Summer 2027 roles that have a software, AI or machine learning job title and are open to bachelor's students.
+I'm a computer science student at UNLV, and I'm building this in small steps. Right now it downloads a public list of internships and finds the open Summer 2027 roles that have a software, AI or machine learning job title and are open to bachelor's students. Las Vegas, UNLV and remote roles show up first.
 
 ## Run it
 
@@ -17,11 +17,11 @@ python main.py
 Example output, shortened:
 
 ```text
-969 of 5732 open roles match. Newest 10:
+969 of 5732 open roles match. Top 10:
 
-2026-12-27 | RouteOne | Software Engineer Intern - Java | Farmington Hills, MI
-2026-12-26 | Linde | AI/Digital Intern | Tonawanda, NY
-2026-12-26 | MedPro Group | Application Developer Intern | Fort Wayne, IN
+2026-12-19 | DwyerOmega | Applied AI Intern | Remote in USA
+2026-12-14 | BioMarin | AI Data Scientist Intern | Remote in USA
+2026-12-07 | Pinterest | Software Engineer Intern | Remote in USA
 ```
 
 Run the tests with:
@@ -39,7 +39,8 @@ All the code is in [main.py](main.py):
 3. `matches_keywords` keeps roles whose title contains a word like "software" or "AI".
 4. `matches_term` keeps roles for Summer 2027.
 5. `matches_degree` removes roles that are only for other degrees, like PhD internships.
-6. `format_role` turns each role into one readable line.
+6. `rank_roles` puts the highest scores from `score_role` first, and newer roles first when scores tie.
+7. `format_role` turns each role into one readable line.
 
 ## Roadmap
 
@@ -49,7 +50,7 @@ All the code is in [main.py](main.py):
 - [x] Filter by job title
 - [x] Filter by term
 - [x] Filter by degree
-- [ ] Rank Las Vegas, UNLV and remote roles first
+- [x] Rank Las Vegas, UNLV and remote roles first
 - [ ] Save roles and their status in a local database
 
 **Add AI**
