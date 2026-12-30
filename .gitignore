@@ -1,6 +1,9 @@
 __pycache__/
 .venv/
 
+# my saved roles
+roles.db
+
 # Claude Code files
 .claude/
 CLAUDE.md

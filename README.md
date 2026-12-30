@@ -6,7 +6,7 @@ I'm a computer science student at UNLV, and I'm building this in small steps. Ri
 
 ## Run it
 
-You need Python 3.9 or newer. There is nothing else to install.
+You need Python 3.10 or newer. There is nothing else to install.
 
 ```bash
 git clone https://github.com/tonytyper/auto-applier-3000.git
@@ -17,7 +17,8 @@ python main.py
 Example output, shortened:
 
 ```text
-969 of 5732 open roles match. Top 10:
+969 of 5732 open roles match, 969 are new
+Top 10:
 
 2026-12-19 | DwyerOmega | Applied AI Intern | Remote in USA
 2026-12-14 | BioMarin | AI Data Scientist Intern | Remote in USA
@@ -32,7 +33,7 @@ python -m unittest
 
 ## How it works
 
-All the code is in [main.py](main.py):
+[main.py](main.py) finds the roles:
 
 1. `fetch_listings` downloads the listings as JSON.
 2. `newest_open_roles` removes closed roles and sorts the rest by date.
@@ -41,6 +42,8 @@ All the code is in [main.py](main.py):
 5. `matches_degree` removes roles that are only for other degrees, like PhD internships.
 6. `rank_roles` puts the highest scores from `score_role` first, and newer roles first when scores tie.
 7. `format_role` turns each role into one readable line.
+
+[database.py](database.py) saves the matches to a local SQLite file, so the tool can tell which ones are new since the last run.
 
 ## Roadmap
 

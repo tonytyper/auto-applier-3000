@@ -5,6 +5,9 @@ import re
 import sys
 import urllib.request
 from datetime import datetime
+from pathlib import Path
+
+from database import open_database, save_roles
 
 # SimplifyJobs keeps this list on GitHub
 LISTINGS_URL = (
@@ -13,6 +16,9 @@ LISTINGS_URL = (
 )
 TIMEOUT_SECONDS = 60
 ROLES_TO_SHOW = 10
+
+# sits next to this file no matter where the command is run from
+DATABASE_PATH = Path(__file__).with_name("roles.db")
 
 # a job title only needs one of these to match
 TITLE_KEYWORDS = [
@@ -95,7 +101,12 @@ def main() -> None:
         and matches_degree(job["degrees"])
     ]
 
-    print(f"{len(matches)} of {len(open_roles)} open roles match. Top {ROLES_TO_SHOW}:\n")
+    db = open_database(DATABASE_PATH)
+    new_count = save_roles(db, matches)
+    db.close()
+
+    print(f"{len(matches)} of {len(open_roles)} open roles match, {new_count} are new")
+    print(f"Top {ROLES_TO_SHOW}:\n")
     for job in rank_roles(matches)[:ROLES_TO_SHOW]:
         print(format_role(job))
 
