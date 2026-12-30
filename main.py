@@ -1,4 +1,4 @@
-"""Find open internships that match my interests and print the newest ones"""
+"""Find open internships that match my interests and print the best fits first"""
 
 import json
 import re
@@ -28,6 +28,13 @@ TITLE_KEYWORDS = [
 TERM = "Summer 2027"
 DEGREE = "Bachelor's"
 
+# higher scores show up first, anything not listed here gets 0
+PRIORITIES = {
+    "Las Vegas": 2,
+    "UNLV": 2,
+    "Remote in USA": 1,
+}
+
 
 def fetch_listings(url: str) -> list[dict]:
     """Grab the full list, closed roles included"""
@@ -56,6 +63,17 @@ def matches_degree(degrees: list[str]) -> bool:
     return not degrees or DEGREE in degrees
 
 
+def score_role(job: dict) -> int:
+    # UNLV would be in the company name or title, so this can't only check locations
+    text = " ".join([job["company_name"], job["title"], *job["locations"]])
+    return max((score for phrase, score in PRIORITIES.items() if phrase in text), default=0)
+
+
+def rank_roles(roles: list[dict]) -> list[dict]:
+    # sorted keeps ties in the order they came in, so each group stays newest first
+    return sorted(roles, key=score_role, reverse=True)
+
+
 def format_role(job: dict) -> str:
     # date_posted is a Unix timestamp
     posted = datetime.fromtimestamp(job["date_posted"]).strftime("%Y-%m-%d")
@@ -77,8 +95,8 @@ def main() -> None:
         and matches_degree(job["degrees"])
     ]
 
-    print(f"{len(matches)} of {len(open_roles)} open roles match. Newest {ROLES_TO_SHOW}:\n")
-    for job in matches[:ROLES_TO_SHOW]:
+    print(f"{len(matches)} of {len(open_roles)} open roles match. Top {ROLES_TO_SHOW}:\n")
+    for job in rank_roles(matches)[:ROLES_TO_SHOW]:
         print(format_role(job))
 
 

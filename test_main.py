@@ -1,8 +1,13 @@
-"""Tests for the title, term and degree filters in main.py, run them with python -m unittest"""
+"""Tests for the filters and ranking in main.py, run them with python -m unittest"""
 
 import unittest
 
-from main import matches_degree, matches_keywords, matches_term
+from main import matches_degree, matches_keywords, matches_term, rank_roles, score_role
+
+
+# fills in the parts of a role that a test doesn't care about
+def make_role(location="Austin, TX", company="Some Company"):
+    return {"company_name": company, "title": "Software Intern", "locations": [location]}
 
 
 # unittest runs every method here that starts with test_
@@ -50,6 +55,27 @@ class MatchesDegreeTest(unittest.TestCase):
     # no degree listed doesn't mean I can't apply
     def test_no_degree_listed(self):
         self.assertTrue(matches_degree([]))
+
+
+class RankingTest(unittest.TestCase):
+    def test_local_then_remote_then_the_rest(self):
+        other = make_role("Austin, TX")
+        remote = make_role("Remote in USA")
+        local = make_role("Las Vegas, NV")
+        self.assertEqual(rank_roles([other, remote, local]), [local, remote, other])
+
+    def test_unlv_in_company_name(self):
+        self.assertEqual(score_role(make_role(company="UNLV")), 2)
+
+    # remote roles in other countries usually need you to live there
+    def test_remote_outside_usa(self):
+        self.assertEqual(score_role(make_role("Remote in Canada")), 0)
+
+    # roles come in newest first, ranking shouldn't mess that up
+    def test_ties_keep_their_order(self):
+        newer = make_role("Austin, TX")
+        older = make_role("Boston, MA")
+        self.assertEqual(rank_roles([newer, older]), [newer, older])
 
 
 if __name__ == "__main__":
