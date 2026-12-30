@@ -1,8 +1,8 @@
-"""Tests for saving roles in database.py, run them with python -m unittest"""
+"""Tests for database.py, run them with python -m unittest"""
 
 import unittest
 
-from database import open_database, save_roles
+from database import open_database, save_roles, set_status, unreviewed_ids
 
 ROLE = {
     "id": "abc",
@@ -12,7 +12,7 @@ ROLE = {
 }
 
 
-class SaveRolesTest(unittest.TestCase):
+class DatabaseTest(unittest.TestCase):
     # :memory: makes a temporary database, so tests never touch the real one
     def setUp(self):
         self.db = open_database(":memory:")
@@ -30,10 +30,15 @@ class SaveRolesTest(unittest.TestCase):
     # running the tool again shouldn't forget what I already applied to
     def test_saving_again_keeps_the_status(self):
         save_roles(self.db, [ROLE])
-        self.db.execute("UPDATE roles SET status = 'applied'")
+        set_status(self.db, "abc", "applied")
         save_roles(self.db, [ROLE])
         status = self.db.execute("SELECT status FROM roles").fetchone()
         self.assertEqual(status, ("applied",))
+
+    def test_reviewed_roles_are_left_out(self):
+        save_roles(self.db, [ROLE, {**ROLE, "id": "def"}])
+        set_status(self.db, "abc", "skipped")
+        self.assertEqual(unreviewed_ids(self.db), {"def"})
 
 
 if __name__ == "__main__":

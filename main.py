@@ -2,12 +2,13 @@
 
 import json
 import re
+import sqlite3
 import sys
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from database import open_database, save_roles
+from database import open_database, save_roles, set_status, unreviewed_ids
 
 # SimplifyJobs keeps this list on GitHub
 LISTINGS_URL = (
@@ -40,6 +41,9 @@ PRIORITIES = {
     "UNLV": 2,
     "Remote in USA": 1,
 }
+
+# what I can type in review mode, and the status it saves
+ANSWERS = {"a": "applied", "s": "skipped"}
 
 
 def fetch_listings(url: str) -> list[dict]:
@@ -87,6 +91,18 @@ def format_role(job: dict) -> str:
     return f"{posted} | {job['company_name']} | {job['title']} | {locations}"
 
 
+def review_roles(db: sqlite3.Connection, roles: list[dict]) -> None:
+    """Show roles one at a time and save what I did with each one"""
+    for job in roles:
+        print(f"\n{format_role(job)}\n{job['url']}")
+        answer = input("a = applied, s = skip, q = quit, enter = later: ").strip().lower()
+        if answer == "q":
+            break
+        # anything else leaves the role as new, so it shows up again next time
+        if answer in ANSWERS:
+            set_status(db, job["id"], ANSWERS[answer])
+
+
 def main() -> None:
     try:
         listings = fetch_listings(LISTINGS_URL)
@@ -103,12 +119,17 @@ def main() -> None:
 
     db = open_database(DATABASE_PATH)
     new_count = save_roles(db, matches)
-    db.close()
+    unreviewed = unreviewed_ids(db)
+    to_review = [job for job in rank_roles(matches) if job["id"] in unreviewed]
 
     print(f"{len(matches)} of {len(open_roles)} open roles match, {new_count} are new")
-    print(f"Top {ROLES_TO_SHOW}:\n")
-    for job in rank_roles(matches)[:ROLES_TO_SHOW]:
-        print(format_role(job))
+    print(f"{len(to_review)} left to review, top {ROLES_TO_SHOW}:\n")
+    if "--review" in sys.argv:
+        review_roles(db, to_review[:ROLES_TO_SHOW])
+    else:
+        for job in to_review[:ROLES_TO_SHOW]:
+            print(format_role(job))
+    db.close()
 
 
 if __name__ == "__main__":

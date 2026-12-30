@@ -1,13 +1,29 @@
-"""Tests for the filters and ranking in main.py, run them with python -m unittest"""
+"""Tests for the filters, ranking and review mode in main.py, run them with python -m unittest"""
 
 import unittest
+from unittest.mock import patch
 
-from main import matches_degree, matches_keywords, matches_term, rank_roles, score_role
+from database import open_database, save_roles, unreviewed_ids
+from main import (
+    matches_degree,
+    matches_keywords,
+    matches_term,
+    rank_roles,
+    review_roles,
+    score_role,
+)
 
 
 # fills in the parts of a role that a test doesn't care about
-def make_role(location="Austin, TX", company="Some Company"):
-    return {"company_name": company, "title": "Software Intern", "locations": [location]}
+def make_role(location="Austin, TX", company="Some Company", role_id="abc"):
+    return {
+        "id": role_id,
+        "company_name": company,
+        "title": "Software Intern",
+        "locations": [location],
+        "url": "https://example.com",
+        "date_posted": 1_798_000_000,
+    }
 
 
 # unittest runs every method here that starts with test_
@@ -76,6 +92,27 @@ class RankingTest(unittest.TestCase):
         newer = make_role("Austin, TX")
         older = make_role("Boston, MA")
         self.assertEqual(rank_roles([newer, older]), [newer, older])
+
+
+# print is patched so the roles don't clutter up the test output
+@patch("builtins.print")
+class ReviewTest(unittest.TestCase):
+    def setUp(self):
+        self.db = open_database(":memory:")
+        self.addCleanup(self.db.close)
+        self.roles = [make_role(role_id=role_id) for role_id in ("1", "2", "3")]
+        save_roles(self.db, self.roles)
+
+    # stands in for me typing: applied, enter, skip
+    @patch("builtins.input", side_effect=["a", "", "s"])
+    def test_only_later_roles_are_left(self, _input, _print):
+        review_roles(self.db, self.roles)
+        self.assertEqual(unreviewed_ids(self.db), {"2"})
+
+    @patch("builtins.input", side_effect=["s", "q"])
+    def test_quitting_keeps_earlier_answers(self, _input, _print):
+        review_roles(self.db, self.roles)
+        self.assertEqual(unreviewed_ids(self.db), {"2", "3"})
 
 
 if __name__ == "__main__":

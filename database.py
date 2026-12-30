@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-# status starts as new, the plan is to change it to skipped or applied later
+# status is new until I mark the role as applied or skipped
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS roles (
     id TEXT PRIMARY KEY,
@@ -33,3 +33,14 @@ def save_roles(db: sqlite3.Connection, roles: list[dict]) -> int:
     # "with db" saves everything at the end, or nothing at all if something fails
     with db:
         return db.executemany(SAVE_ROLE, roles).rowcount
+
+
+def set_status(db: sqlite3.Connection, role_id: str, status: str) -> None:
+    with db:
+        db.execute("UPDATE roles SET status = ? WHERE id = ?", (status, role_id))
+
+
+def unreviewed_ids(db: sqlite3.Connection) -> set[str]:
+    """Get the ids of roles I haven't applied to or skipped yet"""
+    # each row comes back as a tuple, even with only one column
+    return {role_id for (role_id,) in db.execute("SELECT id FROM roles WHERE status = 'new'")}
