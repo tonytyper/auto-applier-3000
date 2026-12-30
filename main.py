@@ -24,8 +24,9 @@ TITLE_KEYWORDS = [
     "machine learning",
 ]
 
-# has to be written the same way the listings write it
+# these have to be written the same way the listings write them
 TERM = "Summer 2027"
+DEGREE = "Bachelor's"
 
 
 def fetch_listings(url: str) -> list[dict]:
@@ -50,6 +51,11 @@ def matches_term(terms: list[str]) -> bool:
     return TERM in terms
 
 
+def matches_degree(degrees: list[str]) -> bool:
+    # an empty list means the company didn't say, those are usually still worth a look
+    return not degrees or DEGREE in degrees
+
+
 def format_role(job: dict) -> str:
     # date_posted is a Unix timestamp
     posted = datetime.fromtimestamp(job["date_posted"]).strftime("%Y-%m-%d")
@@ -66,7 +72,9 @@ def main() -> None:
     open_roles = newest_open_roles(listings)
     matches = [
         job for job in open_roles
-        if matches_keywords(job["title"]) and matches_term(job["terms"])
+        if matches_keywords(job["title"])
+        and matches_term(job["terms"])
+        and matches_degree(job["degrees"])
     ]
 
     print(f"{len(matches)} of {len(open_roles)} open roles match. Newest {ROLES_TO_SHOW}:\n")

@@ -1,8 +1,8 @@
-"""Tests for the title and term filters in main.py, run them with python -m unittest"""
+"""Tests for the title, term and degree filters in main.py, run them with python -m unittest"""
 
 import unittest
 
-from main import matches_keywords, matches_term
+from main import matches_degree, matches_keywords, matches_term
 
 
 # unittest runs every method here that starts with test_
@@ -37,6 +37,19 @@ class MatchesTermTest(unittest.TestCase):
     # the listings use "N/A" when a company doesn't say which term it is
     def test_unknown_term(self):
         self.assertFalse(matches_term(["N/A"]))
+
+
+class MatchesDegreeTest(unittest.TestCase):
+    def test_one_of_several_degrees(self):
+        self.assertTrue(matches_degree(["Bachelor's", "Master's"]))
+
+    # this is the main thing the filter is for
+    def test_grad_students_only(self):
+        self.assertFalse(matches_degree(["Master's", "PhD"]))
+
+    # no degree listed doesn't mean I can't apply
+    def test_no_degree_listed(self):
+        self.assertTrue(matches_degree([]))
 
 
 if __name__ == "__main__":
