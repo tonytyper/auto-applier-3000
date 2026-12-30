@@ -2,7 +2,7 @@
 
 A Python tool that finds software, AI and machine learning internships that fit me, so I can spend my time on good applications instead of searching.
 
-I'm a computer science student at UNLV, and I'm building this in small steps. Right now it downloads a public list of internships and shows the newest open Summer 2027 roles with a software, AI or machine learning job title.
+I'm a computer science student at UNLV, and I'm building this in small steps. Right now it downloads a public list of internships and shows the newest open Summer 2027 roles that have a software, AI or machine learning job title and are open to bachelor's students.
 
 ## Run it
 
@@ -17,7 +17,7 @@ python main.py
 Example output, shortened:
 
 ```text
-1185 of 5732 open roles match. Newest 10:
+969 of 5732 open roles match. Newest 10:
 
 2026-12-27 | RouteOne | Software Engineer Intern - Java | Farmington Hills, MI
 2026-12-26 | Linde | AI/Digital Intern | Tonawanda, NY
@@ -38,7 +38,8 @@ All the code is in [main.py](main.py):
 2. `newest_open_roles` removes closed roles and sorts the rest by date.
 3. `matches_keywords` keeps roles whose title contains a word like "software" or "AI".
 4. `matches_term` keeps roles for Summer 2027.
-5. `format_role` turns each role into one readable line.
+5. `matches_degree` removes roles that are only for other degrees, like PhD internships.
+6. `format_role` turns each role into one readable line.
 
 ## Roadmap
 
@@ -47,7 +48,7 @@ All the code is in [main.py](main.py):
 - [x] Download open internship listings
 - [x] Filter by job title
 - [x] Filter by term
-- [ ] Filter by degree
+- [x] Filter by degree
 - [ ] Rank Las Vegas, UNLV and remote roles first
 - [ ] Save roles and their status in a local database
 
