@@ -6,7 +6,7 @@ I'm a computer science student at UNLV, and I'm building this in small steps. Ri
 
 ## Run it
 
-You need Python 3.9 or newer. There is nothing else to install.
+You need Python 3.10 or newer. There is nothing else to install.
 
 ```bash
 git clone https://github.com/tonytyper/auto-applier-3000.git
@@ -17,11 +17,18 @@ python main.py
 Example output, shortened:
 
 ```text
-969 of 5732 open roles match. Top 10:
+969 of 5732 open roles match, 969 are new
+969 left to review, top 10:
 
 2026-12-19 | DwyerOmega | Applied AI Intern | Remote in USA
 2026-12-14 | BioMarin | AI Data Scientist Intern | Remote in USA
 2026-12-07 | Pinterest | Software Engineer Intern | Remote in USA
+```
+
+To go through the top roles one at a time and mark them as applied or skipped, run:
+
+```bash
+python main.py --review
 ```
 
 Run the tests with:
@@ -32,7 +39,7 @@ python -m unittest
 
 ## How it works
 
-All the code is in [main.py](main.py):
+[main.py](main.py) finds the roles:
 
 1. `fetch_listings` downloads the listings as JSON.
 2. `newest_open_roles` removes closed roles and sorts the rest by date.
@@ -41,6 +48,9 @@ All the code is in [main.py](main.py):
 5. `matches_degree` removes roles that are only for other degrees, like PhD internships.
 6. `rank_roles` puts the highest scores from `score_role` first, and newer roles first when scores tie.
 7. `format_role` turns each role into one readable line.
+8. `review_roles` shows roles one at a time with a link, and saves what I did with each one.
+
+[database.py](database.py) saves the matches and their status to a local SQLite file. Roles I applied to or skipped don't show up again.
 
 ## Roadmap
 
@@ -51,7 +61,7 @@ All the code is in [main.py](main.py):
 - [x] Filter by term
 - [x] Filter by degree
 - [x] Rank Las Vegas, UNLV and remote roles first
-- [ ] Save roles and their status in a local database
+- [x] Save roles and their status in a local database
 
 **Add AI**
 
