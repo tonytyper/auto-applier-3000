@@ -1,15 +1,16 @@
-"""Tests for the filters, ranking and review mode in main.py, run them with python -m unittest"""
+"""Tests for main.py, run them with python -m unittest"""
 
 import unittest
 from unittest.mock import patch
 
-from database import open_database, save_roles, unreviewed_ids
+from database import described_ids, open_database, save_roles, unreviewed_ids
 from main import (
     matches_degree,
     matches_keywords,
     matches_term,
     rank_roles,
     review_roles,
+    save_descriptions,
     score_role,
 )
 
@@ -94,7 +95,31 @@ class RankingTest(unittest.TestCase):
         self.assertEqual(rank_roles([newer, older]), [newer, older])
 
 
-# print is patched so the roles don't clutter up the test output
+# print is patched so the error messages don't clutter up the test output
+@patch("builtins.print")
+@patch("main.fetch_description")
+class SaveDescriptionsTest(unittest.TestCase):
+    def setUp(self):
+        self.db = open_database(":memory:")
+        self.addCleanup(self.db.close)
+        self.roles = [make_role(role_id=role_id) for role_id in ("1", "2", "3")]
+        save_roles(self.db, self.roles)
+
+    # downloading everything again on every run would be slow and rude to the job sites
+    def test_only_downloads_once(self, fetch_description, _print):
+        fetch_description.return_value = "Python and SQL"
+        self.assertEqual(save_descriptions(self.db, self.roles), 3)
+        self.assertEqual(save_descriptions(self.db, self.roles), 0)
+        self.assertEqual(fetch_description.call_count, 3)
+
+    # the first job closed and the second is on a site that isn't supported
+    def test_keeps_going_when_one_is_missing(self, fetch_description, _print):
+        fetch_description.side_effect = [OSError("404"), None, "Python and SQL"]
+        self.assertEqual(save_descriptions(self.db, self.roles), 1)
+        self.assertEqual(described_ids(self.db), {"3"})
+
+
+# same idea here, the roles would clutter up the test output
 @patch("builtins.print")
 class ReviewTest(unittest.TestCase):
     def setUp(self):

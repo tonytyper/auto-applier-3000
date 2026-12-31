@@ -18,6 +18,8 @@ Example output, shortened:
 
 ```text
 969 of 5732 open roles match, 969 are new
+Getting job descriptions, this takes longer the first time
+210 new descriptions saved
 969 left to review, top 10:
 
 2026-12-19 | DwyerOmega | Applied AI Intern | Remote in USA
@@ -48,9 +50,12 @@ python -m unittest
 5. `matches_degree` removes roles that are only for other degrees, like PhD internships.
 6. `rank_roles` puts the highest scores from `score_role` first, and newer roles first when scores tie.
 7. `format_role` turns each role into one readable line.
-8. `review_roles` shows roles one at a time with a link, and saves what I did with each one.
+8. `save_descriptions` downloads the full job description for roles that don't have one saved yet.
+9. `review_roles` shows roles one at a time with a link, and saves what I did with each one.
 
-[database.py](database.py) saves the matches and their status to a local SQLite file. Roles I applied to or skipped don't show up again.
+[descriptions.py](descriptions.py) gets job descriptions from Greenhouse, Ashby, Lever and SmartRecruiters. That covers a bit over 20% of my matches, and roles on other sites don't have a description yet.
+
+[database.py](database.py) saves the matches, their status and their descriptions to a local SQLite file. Roles I applied to or skipped don't show up again.
 
 ## Roadmap
 
@@ -65,6 +70,8 @@ python -m unittest
 
 **Add AI**
 
+- [x] Save full job descriptions for the AI to read
+- [ ] Get descriptions from Workday
 - [ ] Compare each job description to my resume and explain the match
 - [ ] Measure the AI's picks against roles I rated myself
 - [ ] Draft answers to written questions using only facts from my resume

@@ -14,6 +14,14 @@ CREATE TABLE IF NOT EXISTS roles (
 )
 """
 
+# a separate table means databases made before this existed still work
+CREATE_DESCRIPTIONS_TABLE = """
+CREATE TABLE IF NOT EXISTS descriptions (
+    role_id TEXT PRIMARY KEY REFERENCES roles (id),
+    description TEXT NOT NULL
+)
+"""
+
 # IGNORE leaves roles that are already saved alone, so their status doesn't get reset
 SAVE_ROLE = """
 INSERT OR IGNORE INTO roles (id, company_name, title, url)
@@ -25,6 +33,7 @@ def open_database(path: str | Path) -> sqlite3.Connection:
     """Open the database, or make it if this is the first run"""
     db = sqlite3.connect(path)
     db.execute(CREATE_TABLE)
+    db.execute(CREATE_DESCRIPTIONS_TABLE)
     return db
 
 
@@ -44,3 +53,13 @@ def unreviewed_ids(db: sqlite3.Connection) -> set[str]:
     """Get the ids of roles I haven't applied to or skipped yet"""
     # each row comes back as a tuple, even with only one column
     return {role_id for (role_id,) in db.execute("SELECT id FROM roles WHERE status = 'new'")}
+
+
+def save_description(db: sqlite3.Connection, role_id: str, description: str) -> None:
+    with db:
+        db.execute("INSERT INTO descriptions VALUES (?, ?)", (role_id, description))
+
+
+def described_ids(db: sqlite3.Connection) -> set[str]:
+    """Get the ids of roles that already have a description saved"""
+    return {role_id for (role_id,) in db.execute("SELECT role_id FROM descriptions")}

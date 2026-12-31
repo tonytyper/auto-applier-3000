@@ -8,7 +8,15 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from database import open_database, save_roles, set_status, unreviewed_ids
+from database import (
+    described_ids,
+    open_database,
+    save_description,
+    save_roles,
+    set_status,
+    unreviewed_ids,
+)
+from descriptions import fetch_description
 
 # SimplifyJobs keeps this list on GitHub
 LISTINGS_URL = (
@@ -91,6 +99,25 @@ def format_role(job: dict) -> str:
     return f"{posted} | {job['company_name']} | {job['title']} | {locations}"
 
 
+def save_descriptions(db: sqlite3.Connection, roles: list[dict]) -> int:
+    """Download any descriptions that aren't saved yet and return how many were added"""
+    saved = described_ids(db)
+    added = 0
+    for job in roles:
+        if job["id"] in saved:
+            continue
+        try:
+            description = fetch_description(job["url"])
+        except OSError as error:  # usually a 404 because the job just closed
+            print(f"No description for {job['company_name']}, {job['title']}: {error}")
+            continue
+        # saved one at a time, so stopping halfway keeps the ones it already got
+        if description:
+            save_description(db, job["id"], description)
+            added += 1
+    return added
+
+
 def review_roles(db: sqlite3.Connection, roles: list[dict]) -> None:
     """Show roles one at a time and save what I did with each one"""
     for job in roles:
@@ -123,6 +150,8 @@ def main() -> None:
     to_review = [job for job in rank_roles(matches) if job["id"] in unreviewed]
 
     print(f"{len(matches)} of {len(open_roles)} open roles match, {new_count} are new")
+    print("Getting job descriptions, this takes longer the first time")
+    print(f"{save_descriptions(db, to_review)} new descriptions saved")
     print(f"{len(to_review)} left to review, top {ROLES_TO_SHOW}:\n")
     if "--review" in sys.argv:
         review_roles(db, to_review[:ROLES_TO_SHOW])
