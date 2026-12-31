@@ -2,7 +2,14 @@
 
 import unittest
 
-from database import open_database, save_roles, set_status, unreviewed_ids
+from database import (
+    described_ids,
+    open_database,
+    save_description,
+    save_roles,
+    set_status,
+    unreviewed_ids,
+)
 
 ROLE = {
     "id": "abc",
@@ -39,6 +46,12 @@ class DatabaseTest(unittest.TestCase):
         save_roles(self.db, [ROLE, {**ROLE, "id": "def"}])
         set_status(self.db, "abc", "skipped")
         self.assertEqual(unreviewed_ids(self.db), {"def"})
+
+    # only one of the two gets a description, so only that one should come back
+    def test_described_roles(self):
+        save_roles(self.db, [ROLE, {**ROLE, "id": "def"}])
+        save_description(self.db, "abc", "Python and SQL")
+        self.assertEqual(described_ids(self.db), {"abc"})
 
 
 if __name__ == "__main__":
