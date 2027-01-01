@@ -4,6 +4,9 @@ __pycache__/
 # my saved roles
 roles.db
 
+# my real resume, any file type
+resume.*
+
 # Claude Code files
 .claude/
 CLAUDE.md
