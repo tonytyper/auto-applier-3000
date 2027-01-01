@@ -4,11 +4,14 @@ import unittest
 
 from database import (
     described_ids,
+    load_fits,
     open_database,
     save_description,
+    save_fit,
     save_roles,
     set_status,
     unreviewed_ids,
+    unscored_descriptions,
 )
 
 ROLE = {
@@ -52,6 +55,16 @@ class DatabaseTest(unittest.TestCase):
         save_roles(self.db, [ROLE, {**ROLE, "id": "def"}])
         save_description(self.db, "abc", "Python and SQL")
         self.assertEqual(described_ids(self.db), {"abc"})
+
+    # scoring takes a while, so a role should only go to the AI once
+    def test_scored_roles_are_not_scored_again(self):
+        save_roles(self.db, [ROLE, {**ROLE, "id": "def"}])
+        save_description(self.db, "abc", "Python")
+        save_description(self.db, "def", "Java")
+        save_fit(self.db, "abc", 4, "Knows Python", ["SQL", "Docker"])
+        self.assertEqual(unscored_descriptions(self.db), {"def": "Java"})
+        expected = {"score": 4, "reason": "Knows Python", "missing": "SQL, Docker"}
+        self.assertEqual(load_fits(self.db), {"abc": expected})
 
 
 if __name__ == "__main__":

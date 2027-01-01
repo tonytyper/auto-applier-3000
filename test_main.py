@@ -1,9 +1,17 @@
 """Tests for main.py, run them with python -m unittest"""
 
+import json
 import unittest
 from unittest.mock import patch
 
-from database import described_ids, open_database, save_roles, unreviewed_ids
+from database import (
+    described_ids,
+    load_fits,
+    open_database,
+    save_description,
+    save_roles,
+    unreviewed_ids,
+)
 from main import (
     matches_degree,
     matches_keywords,
@@ -11,7 +19,8 @@ from main import (
     rank_roles,
     review_roles,
     save_descriptions,
-    score_role,
+    score_location,
+    score_new_roles,
 )
 
 
@@ -79,20 +88,29 @@ class RankingTest(unittest.TestCase):
         other = make_role("Austin, TX")
         remote = make_role("Remote in USA")
         local = make_role("Las Vegas, NV")
-        self.assertEqual(rank_roles([other, remote, local]), [local, remote, other])
+        self.assertEqual(rank_roles([other, remote, local], {}), [local, remote, other])
+
+    # a great fit anywhere beats a bad fit nearby, and no score lands in between
+    def test_fit_comes_before_location(self):
+        bad_local = make_role("Las Vegas, NV", role_id="bad")
+        unscored = make_role(role_id="unscored")
+        good = make_role(role_id="good")
+        fits = {"bad": {"score": 2}, "good": {"score": 5}}
+        ranked = rank_roles([bad_local, unscored, good], fits)
+        self.assertEqual(ranked, [good, unscored, bad_local])
 
     def test_unlv_in_company_name(self):
-        self.assertEqual(score_role(make_role(company="UNLV")), 2)
+        self.assertEqual(score_location(make_role(company="UNLV")), 2)
 
     # remote roles in other countries usually need you to live there
     def test_remote_outside_usa(self):
-        self.assertEqual(score_role(make_role("Remote in Canada")), 0)
+        self.assertEqual(score_location(make_role("Remote in Canada")), 0)
 
     # roles come in newest first, ranking shouldn't mess that up
     def test_ties_keep_their_order(self):
         newer = make_role("Austin, TX")
         older = make_role("Boston, MA")
-        self.assertEqual(rank_roles([newer, older]), [newer, older])
+        self.assertEqual(rank_roles([newer, older], {}), [newer, older])
 
 
 # print is patched so the error messages don't clutter up the test output
@@ -119,6 +137,26 @@ class SaveDescriptionsTest(unittest.TestCase):
         self.assertEqual(described_ids(self.db), {"3"})
 
 
+# the resume and the AI are both made up here, so this doesn't need Ollama
+@patch("builtins.print")
+@patch("main.read_resume", return_value="My resume")
+@patch("main.score_role")
+class ScoreNewRolesTest(unittest.TestCase):
+    # one cut off answer shouldn't stop the rest, and it gets another try next time
+    def test_bad_answer_is_skipped(self, score_role, _read_resume, _print):
+        db = open_database(":memory:")
+        self.addCleanup(db.close)
+        roles = [make_role(role_id=role_id) for role_id in ("1", "2", "3")]
+        save_roles(db, roles)
+        # role 3 has no description, so the AI should never see it
+        save_description(db, "1", "Java")
+        save_description(db, "2", "Python")
+        good_answer = {"score": 4, "reason": "Knows Python", "qualifications": []}
+        score_role.side_effect = [json.JSONDecodeError("cut off", "", 0), good_answer]
+        score_new_roles(db, roles)
+        self.assertEqual(list(load_fits(db)), ["2"])
+
+
 # same idea here, the roles would clutter up the test output
 @patch("builtins.print")
 class ReviewTest(unittest.TestCase):
@@ -131,12 +169,12 @@ class ReviewTest(unittest.TestCase):
     # stands in for me typing: applied, enter, skip
     @patch("builtins.input", side_effect=["a", "", "s"])
     def test_only_later_roles_are_left(self, _input, _print):
-        review_roles(self.db, self.roles)
+        review_roles(self.db, self.roles, {})
         self.assertEqual(unreviewed_ids(self.db), {"2"})
 
     @patch("builtins.input", side_effect=["s", "q"])
     def test_quitting_keeps_earlier_answers(self, _input, _print):
-        review_roles(self.db, self.roles)
+        review_roles(self.db, self.roles, {})
         self.assertEqual(unreviewed_ids(self.db), {"2", "3"})
 
 

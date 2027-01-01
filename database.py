@@ -22,6 +22,22 @@ CREATE TABLE IF NOT EXISTS descriptions (
 )
 """
 
+# how well each role fits my resume, according to the AI
+CREATE_FITS_TABLE = """
+CREATE TABLE IF NOT EXISTS fits (
+    role_id TEXT PRIMARY KEY REFERENCES roles (id),
+    score INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    missing TEXT NOT NULL
+)
+"""
+
+# a role with no row in fits hasn't been scored yet
+UNSCORED_DESCRIPTIONS = """
+SELECT role_id, description FROM descriptions
+WHERE role_id NOT IN (SELECT role_id FROM fits)
+"""
+
 # IGNORE leaves roles that are already saved alone, so their status doesn't get reset
 SAVE_ROLE = """
 INSERT OR IGNORE INTO roles (id, company_name, title, url)
@@ -34,6 +50,7 @@ def open_database(path: str | Path) -> sqlite3.Connection:
     db = sqlite3.connect(path)
     db.execute(CREATE_TABLE)
     db.execute(CREATE_DESCRIPTIONS_TABLE)
+    db.execute(CREATE_FITS_TABLE)
     return db
 
 
@@ -63,3 +80,26 @@ def save_description(db: sqlite3.Connection, role_id: str, description: str) -> 
 def described_ids(db: sqlite3.Connection) -> set[str]:
     """Get the ids of roles that already have a description saved"""
     return {role_id for (role_id,) in db.execute("SELECT role_id FROM descriptions")}
+
+
+def unscored_descriptions(db: sqlite3.Connection) -> dict[str, str]:
+    """Get the descriptions the AI hasn't scored yet, by role id"""
+    return dict(db.execute(UNSCORED_DESCRIPTIONS).fetchall())
+
+
+def save_fit(
+    db: sqlite3.Connection, role_id: str, score: int, reason: str, missing: list[str]
+) -> None:
+    with db:
+        db.execute(
+            "INSERT INTO fits VALUES (?, ?, ?, ?)", (role_id, score, reason, ", ".join(missing))
+        )
+
+
+def load_fits(db: sqlite3.Connection) -> dict[str, dict]:
+    """Get every saved score with its reason and missing requirements, by role id"""
+    rows = db.execute("SELECT role_id, score, reason, missing FROM fits")
+    return {
+        role_id: {"score": score, "reason": reason, "missing": missing}
+        for role_id, score, reason, missing in rows
+    }

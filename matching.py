@@ -17,6 +17,9 @@ TIMEOUT_SECONDS = 300
 # Ollama only reads 4096 tokens by default and quietly cuts off the rest
 CONTEXT_TOKENS = 8192
 
+# answers are normally way shorter than this, it's here in case the model gets stuck repeating
+MAX_ANSWER_TOKENS = 1500
+
 INSTRUCTIONS = """
 You compare a student's resume to an internship and decide how well they fit.
 Only use facts from the resume, and never assume a skill that isn't in it.
@@ -84,7 +87,11 @@ def ask_model(prompt: str) -> str:
         # thinking first took over a minute and a half per job, without it it's closer to 15 seconds
         "think": False,
         # temperature 0 keeps the scores about the same every time
-        "options": {"temperature": 0, "num_ctx": CONTEXT_TOKENS},
+        "options": {
+            "temperature": 0,
+            "num_ctx": CONTEXT_TOKENS,
+            "num_predict": MAX_ANSWER_TOKENS,
+        },
     }
     request = urllib.request.Request(
         OLLAMA_URL,

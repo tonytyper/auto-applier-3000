@@ -10,13 +10,17 @@ from pathlib import Path
 
 from database import (
     described_ids,
+    load_fits,
     open_database,
     save_description,
+    save_fit,
     save_roles,
     set_status,
     unreviewed_ids,
+    unscored_descriptions,
 )
 from descriptions import fetch_description
+from matching import RESUME_PATH, missing_requirements, read_resume, score_role
 
 # SimplifyJobs keeps this list on GitHub
 LISTINGS_URL = (
@@ -50,6 +54,9 @@ PRIORITIES = {
     "Remote in USA": 1,
 }
 
+# roles the AI hasn't scored go in the middle, above bad fits but below good ones
+UNSCORED = 3
+
 # what I can type in review mode, and the status it saves
 ANSWERS = {"a": "applied", "s": "skipped"}
 
@@ -81,15 +88,20 @@ def matches_degree(degrees: list[str]) -> bool:
     return not degrees or DEGREE in degrees
 
 
-def score_role(job: dict) -> int:
+def score_location(job: dict) -> int:
     # UNLV would be in the company name or title, so this can't only check locations
     text = " ".join([job["company_name"], job["title"], *job["locations"]])
     return max((score for phrase, score in PRIORITIES.items() if phrase in text), default=0)
 
 
-def rank_roles(roles: list[dict]) -> list[dict]:
+def rank_roles(roles: list[dict], fits: dict[str, dict]) -> list[dict]:
+    """Put the best fits for my resume first, then local and remote roles when those tie"""
+    def sort_key(job: dict) -> tuple[int, int]:
+        fit = fits[job["id"]]["score"] if job["id"] in fits else UNSCORED
+        return fit, score_location(job)
+
     # sorted keeps ties in the order they came in, so each group stays newest first
-    return sorted(roles, key=score_role, reverse=True)
+    return sorted(roles, key=sort_key, reverse=True)
 
 
 def format_role(job: dict) -> str:
@@ -97,6 +109,13 @@ def format_role(job: dict) -> str:
     posted = datetime.fromtimestamp(job["date_posted"]).strftime("%Y-%m-%d")
     locations = ", ".join(job["locations"])
     return f"{posted} | {job['company_name']} | {job['title']} | {locations}"
+
+
+def format_fit(fit: dict | None) -> str:
+    if fit is None:
+        return "Not scored"
+    missing = f"\nMissing: {fit['missing']}" if fit["missing"] else ""
+    return f"Fit {fit['score']}/5: {fit['reason']}{missing}"
 
 
 def save_descriptions(db: sqlite3.Connection, roles: list[dict]) -> int:
@@ -118,10 +137,26 @@ def save_descriptions(db: sqlite3.Connection, roles: list[dict]) -> int:
     return added
 
 
-def review_roles(db: sqlite3.Connection, roles: list[dict]) -> None:
+def score_new_roles(db: sqlite3.Connection, roles: list[dict]) -> None:
+    """Have the AI score every role that has a description and no score yet"""
+    resume = read_resume(RESUME_PATH)
+    descriptions = unscored_descriptions(db)
+    to_score = [job for job in roles if job["id"] in descriptions]
+    for number, job in enumerate(to_score, start=1):
+        name = f"{number}/{len(to_score)} | {job['company_name']} | {job['title']}"
+        try:
+            answer = score_role(resume, job["title"], descriptions[job["id"]])
+        except json.JSONDecodeError:  # the answer got cut off, so there's no score to save
+            print(f"{name} | no score")
+            continue
+        save_fit(db, job["id"], answer["score"], answer["reason"], missing_requirements(answer))
+        print(f"{name} | {answer['score']}/5")
+
+
+def review_roles(db: sqlite3.Connection, roles: list[dict], fits: dict[str, dict]) -> None:
     """Show roles one at a time and save what I did with each one"""
     for job in roles:
-        print(f"\n{format_role(job)}\n{job['url']}")
+        print(f"\n{format_role(job)}\n{format_fit(fits.get(job['id']))}\n{job['url']}")
         answer = input("a = applied, s = skip, q = quit, enter = later: ").strip().lower()
         if answer == "q":
             break
@@ -147,17 +182,32 @@ def main() -> None:
     db = open_database(DATABASE_PATH)
     new_count = save_roles(db, matches)
     unreviewed = unreviewed_ids(db)
-    to_review = [job for job in rank_roles(matches) if job["id"] in unreviewed]
+    to_review = [job for job in matches if job["id"] in unreviewed]
 
     print(f"{len(matches)} of {len(open_roles)} open roles match, {new_count} are new")
     print("Getting job descriptions, this takes longer the first time")
     print(f"{save_descriptions(db, to_review)} new descriptions saved")
+
+    if "--score" in sys.argv:
+        print("Scoring roles, press Ctrl+C to stop and pick up from there next time")
+        try:
+            score_new_roles(db, rank_roles(to_review, load_fits(db)))
+        except KeyboardInterrupt:
+            print("Stopped, the scores so far are saved")
+        except ValueError as error:  # the resume is missing or empty
+            sys.exit(str(error))
+        except OSError as error:
+            sys.exit(f"Could not get a score from Ollama, check that it's running: {error}")
+
+    fits = load_fits(db)
+    top_roles = rank_roles(to_review, fits)[:ROLES_TO_SHOW]
     print(f"{len(to_review)} left to review, top {ROLES_TO_SHOW}:\n")
     if "--review" in sys.argv:
-        review_roles(db, to_review[:ROLES_TO_SHOW])
+        review_roles(db, top_roles, fits)
     else:
-        for job in to_review[:ROLES_TO_SHOW]:
-            print(format_role(job))
+        for job in top_roles:
+            fit = f"{fits[job['id']]['score']}/5" if job["id"] in fits else "-"
+            print(f"{fit} | {format_role(job)}")
     db.close()
 
 
